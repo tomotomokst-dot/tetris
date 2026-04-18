@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="テトリス">
+<meta name="theme-color" content="#0a0a0f">
+<link rel="manifest" href="manifest.json">
+<title>テトリス</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --panel: #12121a;
+    --border: #2a2a3a;
+    --accent: #5dcaa5;
+    --accent2: #534ab7;
+    --text: #e8e8f0;
+    --muted: #5a5a7a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 16px 8px;
+    position: relative;
+  }
+
+  header h1 {
+    font-size: 20px;
+    letter-spacing: 0.3em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  #game-wrap {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 0 12px;
+    flex: 1;
+  }
+
+  #board-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  canvas#board {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: #080810;
+    display: block;
+    touch-action: none;
+  }
+
+  #side {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 90px;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+
+  .panel-label {
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .panel-value {
+    font-size: 20px;
+    color: var(--text);
+  }
+
+  canvas#next {
+    display: block;
+    background: #080810;
+    border-radius: 4px;
+  }
+
+  #msg-bar {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-align: center;
+    height: 16px;
+  }
+
+  /* Touch controls */
+  #touch-controls {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: auto auto;
+    gap: 8px;
+    padding: 10px 16px 16px;
+    max-width: 360px;
+  }
+
+  .btn {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 22px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.1s, transform 0.08s;
+    -webkit-user-select: none;
+  }
+
+  .btn:active { background: #1e1e2e; transform: scale(0.94); }
+
+  #btn-drop {
+    grid-column: 1 / 4;
+    background: #1a1a2e;
+    border-color: var(--accent2);
+    font-size: 13px;
+    letter-spacing: 0.1em;
+    height: 48px;
+    color: var(--accent);
+  }
+
+  #btn-drop:active { background: #22223a; }
+
+  #start-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(8,8,16,0.92);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    z-index: 10;
+  }
+
+  #start-overlay h2 {
+    font-size: 32px;
+    letter-spacing: 0.4em;
+    color: var(--accent);
+  }
+
+  #start-overlay p {
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-align: center;
+    line-height: 1.8;
+  }
+
+  #start-btn {
+    background: var(--accent2);
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 16px;
+    letter-spacing: 0.2em;
+    padding: 14px 40px;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+
+  #start-btn:active { opacity: 0.8; }
+
+  .scanline {
+    pointer-events: none;
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.04) 2px,
+      rgba(0,0,0,0.04) 4px
+    );
+    z-index: 100;
+  }
+</style>
+</head>
+<body>
+
+<div class="scanline"></div>
+
+<div id="start-overlay">
+  <h2>TETRIS</h2>
+  <p>スワイプで移動・回転<br>タップで操作ボタン使用</p>
+  <button id="start-btn">START</button>
+</div>
+
+<header>
+  <h1>TETRIS</h1>
+</header>
+
+<div id="game-wrap">
+  <div id="board-col">
+    <canvas id="board"></canvas>
+    <div id="msg-bar"></div>
+  </div>
+  <div id="side">
+    <div class="panel">
+      <div class="panel-label">SCORE</div>
+      <div class="panel-value" id="score">0</div>
+    </div>
+    <div class="panel">
+      <div class="panel-label">LEVEL</div>
+      <div class="panel-value" id="level">1</div>
+    </div>
+    <div class="panel">
+      <div class="panel-label">LINES</div>
+      <div class="panel-value" id="lines">0</div>
+    </div>
+    <div class="panel">
+      <div class="panel-label">NEXT</div>
+      <canvas id="next" width="80" height="80"></canvas>
+    </div>
+  </div>
+</div>
+
+<div id="touch-controls">
+  <div class="btn" id="btn-left">◀</div>
+  <div class="btn" id="btn-rotate">↻</div>
+  <div class="btn" id="btn-right">▶</div>
+  <div class="btn" id="btn-down" style="font-size:18px;">▼ ソフト落下</div>
+  <div class="btn" id="btn-hold" style="font-size:13px; letter-spacing:0.05em;">HOLD</div>
+  <div class="btn" id="btn-drop" style="grid-column: 1/4;">⬇ ハードドロップ</div>
+</div>
+
+<script>
+const COLS = 10, ROWS = 20;
+const COLORS = ['','#e24b4a','#378add','#1d9e75','#ef9f27','#d4537e','#534ab7','#5dcaa5'];
+const SHAPES = [
+  [],
+  [[1,1,1,1]],
+  [[2,2],[2,2]],
+  [[0,3,0],[3,3,3]],
+  [[4,0],[4,0],[4,4]],
+  [[0,5],[0,5],[5,5]],
+  [[6,6,0],[0,6,6]],
+  [[0,7,7],[7,7,0]]
+];
+
+const boardEl = document.getElementById('board');
+const ctx = boardEl.getContext('2d');
+const nextEl = document.getElementById('next');
+const nctx = nextEl.getContext('2d');
+
+let SZ, grid, piece, nextPiece, score, level, lines, running, raf, dropTimer, dropInterval;
+
+function resize() {
+  const wrap = document.getElementById('board-col');
+  const avH = window.innerHeight - 200;
+  const avW = (window.innerWidth - 130) * 0.95;
+  SZ = Math.floor(Math.min(avH / ROWS, avW / COLS));
+  boardEl.width = SZ * COLS;
+  boardEl.height = SZ * ROWS;
+  if (running) drawBoard();
+}
+
+window.addEventListener('resize', resize);
+resize();
+
+function newGrid() { return Array.from({length:ROWS},()=>Array(COLS).fill(0)); }
+
+function randPiece() {
+  const id = Math.floor(Math.random()*7)+1;
+  const shape = SHAPES[id].map(r=>[...r]);
+  return { id, shape, x: Math.floor(COLS/2)-Math.floor(shape[0].length/2), y: 0 };
+}
+
+function drawBlock(c, x, y, color, size) {
+  c.fillStyle = color;
+  c.fillRect(x*size+1, y*size+1, size-2, size-2);
+  c.fillStyle = 'rgba(255,255,255,0.18)';
+  c.fillRect(x*size+1, y*size+1, size-2, Math.max(2, size*0.18));
+}
+
+function drawBoard() {
+  ctx.clearRect(0,0,boardEl.width,boardEl.height);
+  ctx.fillStyle = '#080810';
+  ctx.fillRect(0,0,boardEl.width,boardEl.height);
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) {
+    ctx.strokeRect(c*SZ,r*SZ,SZ,SZ);
+    if(grid[r][c]) drawBlock(ctx,c,r,COLORS[grid[r][c]],SZ);
+  }
+  if(piece) {
+    const gy = getGhost();
+    piece.shape.forEach((row,dr)=>row.forEach((v,dc)=>{
+      if(v){
+        ctx.fillStyle='rgba(255,255,255,0.1)';
+        ctx.fillRect((piece.x+dc)*SZ+1,(gy+dr)*SZ+1,SZ-2,SZ-2);
+        drawBlock(ctx,piece.x+dc,piece.y+dr,COLORS[piece.id],SZ);
+      }
+    }));
+  }
+}
+
+function drawNext() {
+  nctx.clearRect(0,0,80,80);
+  nctx.fillStyle='#080810';
+  nctx.fillRect(0,0,80,80);
+  if(!nextPiece) return;
+  const s=16, sh=nextPiece.shape;
+  const ox=Math.floor((5-sh[0].length)/2), oy=Math.floor((5-sh.length)/2);
+  sh.forEach((row,dr)=>row.forEach((v,dc)=>{
+    if(v) drawBlock(nctx,ox+dc,oy+dr,COLORS[nextPiece.id],s);
+  }));
+}
+
+function getGhost() {
+  let gy=piece.y;
+  while(!collide(piece.shape,piece.x,gy+1)) gy++;
+  return gy;
+}
+
+function collide(shape,px,py) {
+  return shape.some((row,dr)=>row.some((v,dc)=>{
+    if(!v) return false;
+    const nx=px+dc, ny=py+dr;
+    return nx<0||nx>=COLS||ny>=ROWS||(ny>=0&&grid[ny][nx]);
+  }));
+}
+
+function lock() {
+  piece.shape.forEach((row,dr)=>row.forEach((v,dc)=>{
+    if(v && piece.y+dr>=0) grid[piece.y+dr][piece.x+dc]=piece.id;
+  }));
+  clearLines();
+  piece=nextPiece;
+  nextPiece=randPiece();
+  drawNext();
+  if(collide(piece.shape,piece.x,piece.y)) gameOver();
+}
+
+function clearLines() {
+  let cleared=0;
+  for(let r=ROWS-1;r>=0;r--) {
+    if(grid[r].every(v=>v)){
+      grid.splice(r,1);
+      grid.unshift(Array(COLS).fill(0));
+      cleared++; r++;
+    }
+  }
+  if(cleared){
+    const pts=[0,100,300,500,800];
+    score+=pts[cleared]*level;
+    lines+=cleared;
+    level=Math.floor(lines/10)+1;
+    dropInterval=Math.max(80,800-level*70);
+    document.getElementById('score').textContent=score;
+    document.getElementById('level').textContent=level;
+    document.getElementById('lines').textContent=lines;
+  }
+}
+
+function drop() {
+  if(!collide(piece.shape,piece.x,piece.y+1)) piece.y++;
+  else lock();
+}
+
+function hardDrop() {
+  piece.y=getGhost();
+  lock();
+}
+
+function rotate(shape) {
+  return shape[0].map((_,i)=>shape.map(r=>r[i]).reverse());
+}
+
+function tryRotate() {
+  const ns=rotate(piece.shape);
+  for(const ox of [0,-1,1,-2,2]){
+    if(!collide(ns,piece.x+ox,piece.y)){
+      piece.shape=ns; piece.x+=ox; return;
+    }
+  }
+}
+
+function gameLoop(ts) {
+  if(!running) return;
+  if(ts-dropTimer>dropInterval){ dropTimer=ts; drop(); }
+  drawBoard();
+  raf=requestAnimationFrame(gameLoop);
+}
+
+function gameOver() {
+  running=false;
+  cancelAnimationFrame(raf);
+  ctx.fillStyle='rgba(8,8,16,0.75)';
+  ctx.fillRect(0,0,boardEl.width,boardEl.height);
+  ctx.fillStyle='#e24b4a';
+  ctx.font=`bold ${SZ}px 'Share Tech Mono', monospace`;
+  ctx.textAlign='center';
+  ctx.fillText('GAME OVER',boardEl.width/2,boardEl.height/2-SZ*0.6);
+  ctx.fillStyle='#5dcaa5';
+  ctx.font=`${SZ*0.7}px 'Share Tech Mono', monospace`;
+  ctx.fillText('SCORE: '+score,boardEl.width/2,boardEl.height/2+SZ*0.4);
+  document.getElementById('msg-bar').textContent='STARTボタンでリスタート';
+  document.getElementById('start-overlay').style.display='flex';
+  document.querySelector('#start-overlay h2').textContent='GAME OVER';
+  document.querySelector('#start-overlay p').textContent='SCORE: '+score;
+  document.querySelector('#start-btn').textContent='RETRY';
+}
+
+function startGame() {
+  document.getElementById('start-overlay').style.display='none';
+  grid=newGrid();
+  score=0; level=1; lines=0; dropInterval=730;
+  document.getElementById('score').textContent='0';
+  document.getElementById('level').textContent='1';
+  document.getElementById('lines').textContent='0';
+  document.getElementById('msg-bar').textContent='';
+  piece=randPiece();
+  nextPiece=randPiece();
+  drawNext();
+  running=true;
+  cancelAnimationFrame(raf);
+  raf=requestAnimationFrame(ts=>{ dropTimer=ts; gameLoop(ts); });
+}
+
+document.getElementById('start-btn').addEventListener('click', startGame);
+
+// キーボード
+document.addEventListener('keydown',e=>{
+  if(!running) return;
+  if(e.key==='ArrowLeft'){ if(!collide(piece.shape,piece.x-1,piece.y)) piece.x--; }
+  else if(e.key==='ArrowRight'){ if(!collide(piece.shape,piece.x+1,piece.y)) piece.x++; }
+  else if(e.key==='ArrowDown'){ drop(); }
+  else if(e.key==='ArrowUp'){ tryRotate(); }
+  else if(e.key===' '){ e.preventDefault(); hardDrop(); }
+});
+
+// タッチボタン
+function addBtn(id, fn) {
+  const el = document.getElementById(id);
+  if(!el) return;
+  let iv;
+  el.addEventListener('touchstart', e=>{ e.preventDefault(); if(running){ fn(); iv=setInterval(fn,120); } }, {passive:false});
+  el.addEventListener('touchend', ()=>clearInterval(iv));
+  el.addEventListener('mousedown', ()=>{ if(running){ fn(); iv=setInterval(fn,120); } });
+  el.addEventListener('mouseup', ()=>clearInterval(iv));
+}
+
+addBtn('btn-left', ()=>{ if(!collide(piece.shape,piece.x-1,piece.y)) piece.x--; });
+addBtn('btn-right', ()=>{ if(!collide(piece.shape,piece.x+1,piece.y)) piece.x++; });
+addBtn('btn-down', drop);
+document.getElementById('btn-rotate').addEventListener('touchstart',e=>{ e.preventDefault(); if(running) tryRotate(); },{passive:false});
+document.getElementById('btn-rotate').addEventListener('click',()=>{ if(running) tryRotate(); });
+document.getElementById('btn-drop').addEventListener('touchstart',e=>{ e.preventDefault(); if(running) hardDrop(); },{passive:false});
+document.getElementById('btn-drop').addEventListener('click',()=>{ if(running) hardDrop(); });
+
+// スワイプ操作
+let tx0=0, ty0=0, swipeDone=false;
+boardEl.addEventListener('touchstart',e=>{ tx0=e.touches[0].clientX; ty0=e.touches[0].clientY; swipeDone=false; },{passive:true});
+boardEl.addEventListener('touchmove',e=>{
+  if(!running||swipeDone) return;
+  const dx=e.touches[0].clientX-tx0, dy=e.touches[0].clientY-ty0;
+  if(Math.abs(dx)>30&&Math.abs(dx)>Math.abs(dy)){
+    if(dx>0){ if(!collide(piece.shape,piece.x+1,piece.y)) piece.x++; }
+    else{ if(!collide(piece.shape,piece.x-1,piece.y)) piece.x--; }
+    tx0=e.touches[0].clientX; swipeDone=false;
+  } else if(dy>40&&Math.abs(dy)>Math.abs(dx)){
+    hardDrop(); swipeDone=true;
+  }
+},{passive:true});
+boardEl.addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-tx0, dy=e.changedTouches[0].clientY-ty0;
+  if(Math.abs(dx)<10&&Math.abs(dy)<10&&!swipeDone&&running) tryRotate();
+},{passive:true});
+
+// Service Worker
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
